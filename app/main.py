@@ -144,8 +144,24 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
         )
 
     user = db.query(User).filter(User.email == email).first()
-    if not user or not verify_password(data.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Invalid email or password.")
+
+    if not user:
+        print("[AUTH DEBUG] Login failed: email not found in active database.")
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password.",
+        )
+
+    print("[AUTH DEBUG] User found. Checking password hash.")
+
+    if not verify_password(data.password, user.password_hash):
+        print("[AUTH DEBUG] Password verification failed.")
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid email or password.",
+        )
+
+print("[AUTH DEBUG] Password verification successful.")
 
     token = create_access_token({"sub": str(user.id)})
     return {
