@@ -132,11 +132,11 @@ def register(data: RegisterIn, db: Session = Depends(get_db)):
     }
 
 
+
 @app.post("/api/auth/login")
 def login(data: LoginIn, db: Session = Depends(get_db)):
     email = data.email.strip().lower()
 
-    # bcrypt supports passwords up to 72 bytes.
     if len(data.password.encode("utf-8")) > 72:
         raise HTTPException(
             status_code=400,
@@ -161,18 +161,16 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
             detail="Invalid email or password.",
         )
 
-print("[AUTH DEBUG] Password verification successful.")
+    print("[AUTH DEBUG] Password verification successful.")
 
     token = create_access_token({"sub": str(user.id)})
+
     return {
-        "message": "Login successful.",
-        "token": token,
+        "access_token": token,
+        "token_type": "bearer",
         "user": {
             "id": user.id,
-            "name": user.name,
             "email": user.email,
-            "safety_mode": user.safety_mode,
-            "dark_mode": user.dark_mode,
         },
     }
 
