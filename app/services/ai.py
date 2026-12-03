@@ -1,5 +1,11 @@
+import os
 import requests
 
+# Local development uses your Windows Ollama installation.
+# Render must receive a reachable hosted Ollama URL.
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:1b")
 
 SYSTEM_PROMPT = """
 You are Guardian AI, an intelligent, helpful and responsible AI assistant
@@ -35,31 +41,24 @@ Important rules:
 
 
 def answer(question, route=None):
-
     route_context = ""
 
     if route:
-        safety_score = route.get("safety_score")
-        distance = route.get("distance_km")
-        duration = route.get("duration_min")
-
         route_context = f"""
 Current route information:
-Safety score: {safety_score}
-Distance: {distance} km
-Duration: {duration} minutes
+Safety score: {route.get("safety_score")}
+Distance: {route.get("distance_km")} km
+Duration: {route.get("duration_min")} minutes
 """
 
     try:
         response = requests.post(
-            "http://127.0.0.1:11434/api/chat",
+            f"{OLLAMA_BASE_URL}/api/chat",
+            headers={"Authorization": f"Bearer {os.getenv('OLLAMA_PROXY_TOKEN')}"},
             json={
-                "model": "llama3.2:1b",
+                "model": OLLAMA_MODEL,
                 "messages": [
-                    {
-                        "role": "system",
-                        "content": SYSTEM_PROMPT
-                    },
+                    {"role": "system", "content": SYSTEM_PROMPT},
                     {
                         "role": "user",
                         "content": f"""
@@ -67,34 +66,27 @@ User question:
 {question}
 
 {route_context}
-"""
-                    }
+""",
+                    },
                 ],
-                "stream": False
+                "stream": False,
             },
-            timeout=120
+            timeout=120,
         )
 
         response.raise_for_status()
-
         data = response.json()
 
-        ai_answer = (
-            data.get("message", {})
-            .get("content", "")
-            .strip()
-        )
+        ai_answer = data.get("message", {}).get("content", "").strip()
 
         if not ai_answer:
             raise Exception("Ollama returned an empty response.")
 
-        return {
-            "answer": ai_answer,
-            "action": "general"
-        }
+        return {"answer": ai_answer, "action": "general"}
 
     except Exception as e:
+        print("GUARDIAN AI ERROR:", str(e))
         return {
             "answer": "Guardian AI could not answer right now: " + str(e),
-            "action": "general"
+            "action": "general",
         }
